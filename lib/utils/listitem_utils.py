@@ -532,11 +532,15 @@ class ListItemArtManager:
                 kodi_major = get_kodi_major_version()
                 is_v19 = (kodi_major == 19)
                 
-                # Copy all art keys from the art dict
-                for art_key in ['poster', 'fanart', 'thumb', 'banner', 'landscape',
-                               'clearlogo', 'clearart', 'discart', 'icon']:
-                    if art_key in item_art and item_art[art_key]:
-                        art_value = item_art[art_key]
+                base_keys = ('poster', 'fanart', 'thumb', 'banner', 'landscape',
+                             'clearlogo', 'clearart', 'discart', 'icon')
+                keys = base_keys
+                if item.get('media_type') == 'episode':
+                    keys += tuple(prefix + '.' + key for prefix in ('season', 'tvshow')
+                                  for key in base_keys)
+                for art_key in keys:
+                    art_value = item_art.get(art_key)
+                    if isinstance(art_value, str) and art_value:
                         
                         # V19 Fix: Normalize to canonical format for image:// URLs
                         if is_v19 and art_value and art_value.startswith('image://'):
@@ -563,6 +567,10 @@ class ListItemArtManager:
                                 self.logger.error("V19 ART: Failed to normalize %s URL: %s", art_key, e)
                         
                         art[art_key] = art_value
+
+        # Kodi's spoiler-aware Icon fallback uses unqualified fanart.
+        if item.get('media_type') == 'episode' and not art.get('fanart') and art.get('tvshow.fanart'):
+            art['fanart'] = art['tvshow.fanart']
 
         # If we have poster but no thumb/icon, set them for list view compatibility
         if art.get('poster') and not art.get('thumb'):

@@ -854,6 +854,9 @@ class ListItemBuilder:
                 'writer': media_item.get('writer', '')
             }
 
+            if media_item.get('playcount') is not None:
+                info_labels['playcount'] = media_item['playcount']
+
             # Add IMDb number if available
             if media_item.get('imdbnumber'):
                 info_labels['imdbnumber'] = media_item['imdbnumber']
@@ -882,6 +885,9 @@ class ListItemBuilder:
                 try:
                     video_info_tag = listitem.getVideoInfoTag()
 
+                    # Kodi uses the real video tag, not custom properties, to hide episode spoilers.
+                    video_info_tag.setMediaType(info_labels['mediatype'])
+
                     # Set basic properties
                     if info_labels.get('title'):
                         video_info_tag.setTitle(info_labels['title'])
@@ -904,7 +910,7 @@ class ListItemBuilder:
                     if info_labels.get('genre'):
                         genres = info_labels['genre'].split(',') if isinstance(info_labels['genre'], str) else [info_labels['genre']]
                         video_info_tag.setGenres([g.strip() for g in genres if g.strip()])
-                    if info_labels.get('playcount'):
+                    if info_labels.get('playcount') is not None:
                         video_info_tag.setPlaycount(int(info_labels['playcount']))
                     if info_labels.get('imdbnumber'):
                         video_info_tag.setIMDbNumber(info_labels['imdbnumber'])
@@ -963,18 +969,8 @@ class ListItemBuilder:
                 # Kodi v19 (Matrix): Use setInfo
                 listitem.setInfo('video', info_labels)
 
-            # Set artwork using only art field data from media_items
-            artwork = {}
-            art_data = media_item.get('art')
-            if art_data:
-                try:
-                    if isinstance(art_data, str):
-                        artwork = json.loads(art_data)
-                    elif isinstance(art_data, dict):
-                        artwork = art_data.copy()
-                except (json.JSONDecodeError, TypeError):
-                    artwork = {}
-
+            # Use the same parent-art handling as the library-backed rows.
+            artwork = self._build_art_dict(media_item)
             if artwork:
                 listitem.setArt(artwork)
 
